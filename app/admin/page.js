@@ -47,6 +47,11 @@ export default function AdminPage() {
   const [selectedClient, setSelectedClient] = useState('');
   const [sending, setSending]       = useState(false);
 
+  const [editingUser, setEditingUser]   = useState(null); // { id, email, fiberyClient, superuser }
+  const [editClient, setEditClient]     = useState('');
+  const [editSuperuser, setEditSuperuser] = useState(false);
+  const [editSaving, setEditSaving]     = useState(false);
+
   const headers = useCallback(() => ({
     'Content-Type': 'application/json',
     'x-admin-secret': secret,
@@ -128,6 +133,34 @@ export default function AdminPage() {
       await fetch('/api/admin/revoke', { method: 'POST', headers: headers(), body: JSON.stringify({ userId, email: userEmail }) });
       load();
     } catch { setError('Failed to revoke.'); }
+  };
+
+  const openEditUser = (u) => {
+    setEditingUser(u);
+    setEditClient(u.fiberyClient || '');
+    setEditSuperuser(u.superuser || false);
+  };
+
+  const saveUserEdit = async () => {
+    if (!editingUser) return;
+    setEditSaving(true);
+    setError('');
+    try {
+      const res = await fetch('/api/admin/update-user', {
+        method: 'POST',
+        headers: headers(),
+        body: JSON.stringify({
+          userId: editingUser.id,
+          fiberyClient: editSuperuser ? null : editClient,
+          superuser: editSuperuser,
+        }),
+      });
+      const d = await res.json();
+      if (!res.ok) { setError(d.error || 'Failed to update user'); return; }
+      setEditingUser(null);
+      load();
+    } catch { setError('Failed to update user.'); }
+    finally { setEditSaving(false); }
   };
 
   const card = { background: COLORS.surface, border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: '24px 24px 20px' };
@@ -232,7 +265,7 @@ export default function AdminPage() {
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
               <thead><tr style={{ background: COLORS.surfaceAlt }}>
-                <th style={th}>Name</th><th style={th}>Email</th><th style={th}>Company</th><th style={th}>Joined</th><th style={{ ...th, textAlign: 'right' }}>Action</th>
+                <th style={th}>Name</th><th style={th}>Email</th><th style={th}>Client</th><th style={th}>Joined</th><th style={{ ...th, textAlign: 'right' }}>Actions</th>
               </tr></thead>
               <tbody>
                 {data.users.map((u) => (
@@ -246,10 +279,16 @@ export default function AdminPage() {
                     </td>
                     <td style={{ ...td, color: COLORS.inkMute }}>{new Date(u.joinedAt).toLocaleDateString()}</td>
                     <td style={{ ...td, textAlign: 'right' }}>
-                      <button onClick={() => revoke(u.id, u.email)}
-                        style={{ appearance: 'none', border: `1px solid #fca5a5`, background: 'transparent', color: '#dc2626', padding: '4px 10px', borderRadius: 6, font: 'inherit', fontSize: 12, cursor: 'pointer', fontWeight: 500 }}>
-                        Revoke
-                      </button>
+                      <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
+                        <button onClick={() => openEditUser(u)}
+                          style={{ appearance: 'none', border: `1px solid ${COLORS.border}`, background: 'transparent', color: COLORS.ink, padding: '4px 10px', borderRadius: 6, font: 'inherit', fontSize: 12, cursor: 'pointer', fontWeight: 500 }}>
+                          Edit
+                        </button>
+                        <button onClick={() => revoke(u.id, u.email)}
+                          style={{ appearance: 'none', border: `1px solid #fca5a5`, background: 'transparent', color: '#dc2626', padding: '4px 10px', borderRadius: 6, font: 'inherit', fontSize: 12, cursor: 'pointer', fontWeight: 500 }}>
+                          Revoke
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -285,6 +324,51 @@ export default function AdminPage() {
           </div>
         )}
       </div>
+
+      {/* Edit user modal */}
+      {editingUser && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }}
+          onClick={(e) => { if (e.target === e.currentTarget) setEditingUser(null); }}>
+          <div style={{ ...card, width: '100%', maxWidth: 440, margin: 24 }}>
+            <h3 style={{ margin: '0 0 4px', fontSize: 16, fontWeight: 600, color: COLORS.ink }}>Edit user access</h3>
+            <p style={{ margin: '0 0 20px', fontSize: 13, color: COLORS.inkMute }}>{editingUser.email}</p>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <label style={{ display: 'flex', align: 'center', gap: 10, cursor: 'pointer' }}>
+                <input type="checkbox" checked={editSuperuser} onChange={(e) => setEditSuperuser(e.target.checked)} />
+                <span style={{ fontSize: 13.5 }}>⭐ Superuser — access to all clients</span>
+              </label>
+
+              {!editSuperuser && (
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                  <span style={{ fontSize: 12, fontWeight: 500, color: COLORS.inkMute }}>Client (from Fibery)</span>
+                  <select
+                    value={editClient}
+                    onChange={(e) => setEditClient(e.target.value)}
+                    style={{ height: 38, padding: '0 10px', borderRadius: 8, font: 'inherit', fontSize: 13.5, border: `1px solid ${COLORS.border}`, background: COLORS.surface, color: COLORS.ink, outline: 'none' }}
+                  >
+                    <option value="">— None —</option>
+                    {clients.map((c) => (
+                      <option key={c.id ?? c.name} value={c.name}>{c.name}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+
+              <div style={{ display: 'flex', gap: 10, paddingTop: 6 }}>
+                <button onClick={saveUserEdit} disabled={editSaving}
+                  style={{ height: 38, padding: '0 18px', border: 0, borderRadius: 8, background: COLORS.primary, color: 'white', font: 'inherit', fontSize: 13.5, fontWeight: 500, cursor: editSaving ? 'default' : 'pointer', opacity: editSaving ? 0.6 : 1 }}>
+                  {editSaving ? 'Saving…' : 'Save'}
+                </button>
+                <button onClick={() => setEditingUser(null)}
+                  style={{ height: 38, padding: '0 16px', border: `1px solid ${COLORS.border}`, borderRadius: 8, background: COLORS.surface, color: COLORS.ink, font: 'inherit', fontSize: 13.5, cursor: 'pointer' }}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

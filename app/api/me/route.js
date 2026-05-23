@@ -15,10 +15,12 @@ export async function GET(req) {
     ]);
 
     return NextResponse.json({
-      id:   userId,
-      email: user?.emails?.[0] ?? '',
-      name:  metadata?.name  ?? '',
-      firm:  metadata?.firm  ?? '',
+      id:           userId,
+      email:        user?.emails?.[0] ?? '',
+      name:         metadata?.name         ?? '',
+      firm:         metadata?.firm         ?? '',
+      fiberyClient: metadata?.fiberyClient ?? null,
+      superuser:    metadata?.superuser    ?? false,
     });
   });
 }
