@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '../../../../components/auth-context';
@@ -9,6 +10,11 @@ import { Icons } from '../../../../components/icons';
 import { StatusBadge, PriorityChip, Avatar } from '../../../../components/primitives';
 import { COLORS } from '../../../../lib/colors';
 import { PRIORITY_META, STATUS_META } from '../../../../lib/data';
+
+const RichEditor = dynamic(
+  () => import('../../../../components/rich-editor').then((m) => m.RichEditor),
+  { ssr: false, loading: () => <div style={{ height: 160, background: 'var(--scp-surface-alt)' }} /> },
+);
 import { fmtDate, fmtDateTime } from '../../../../lib/utils';
 
 const sectionTitleSty = {
@@ -118,6 +124,7 @@ export default function DetailPage() {
   const [saveError, setSaveError]     = useState(null);
   const [editAiGenerating, setEditAiGenerating] = useState(false);
   const [editAiBtnActive, setEditAiBtnActive]   = useState(false);
+  const editEditorRef = useRef(null);
 
   const canEdit = issue && issue.status === 'Open' && issue.agent === 'Unassigned';
 
@@ -134,7 +141,6 @@ export default function DetailPage() {
     if (editAiGenerating) return;
     setEditAiGenerating(true);
     setEditAiBtnActive(true);
-    setEditDesc('');
     setTimeout(() => setEditAiBtnActive(false), 600);
     try {
       const res = await fetch('/api/issues/generate-description', {
@@ -146,15 +152,18 @@ export default function DetailPage() {
         const body = await res.json().catch(() => ({}));
         throw new Error(body.error ?? `HTTP ${res.status}`);
       }
+      let text = '';
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
-        setEditDesc((prev) => prev + decoder.decode(value, { stream: true }));
+        text += decoder.decode(value, { stream: true });
       }
+      const html = text.trim().split(/\n\n+/).map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
+      editEditorRef.current?.setHTML(html);
     } catch (err) {
-      setEditDesc(`Failed to generate: ${err.message}`);
+      editEditorRef.current?.setHTML(`<p>Failed to generate: ${err.message}</p>`);
     } finally {
       setEditAiGenerating(false);
     }
@@ -163,11 +172,12 @@ export default function DetailPage() {
   const saveEdit = async () => {
     setSaving(true);
     setSaveError(null);
+    const htmlContent = editEditorRef.current?.getHTML() ?? editDesc;
     try {
       const res = await fetch(`/api/issues/${issue.fiberyId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ priority: editPriority, description: editDesc }),
+        body: JSON.stringify({ priority: editPriority, description: htmlContent }),
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
@@ -610,19 +620,15 @@ export default function DetailPage() {
                     {editAiGenerating ? 'Generating…' : 'AI Draft'}
                   </button>
                 </div>
-                <textarea
-                  value={editDesc}
-                  onChange={(e) => setEditDesc(e.target.value)}
-                  readOnly={editAiGenerating}
-                  rows={8}
-                  style={{
-                    width: '100%', border: `1px solid ${COLORS.border}`, borderRadius: 8,
-                    padding: '12px 14px', font: 'inherit', fontSize: 13.5, lineHeight: 1.6,
-                    color: COLORS.ink, background: COLORS.surfaceAlt, outline: 'none',
-                    resize: 'vertical', minHeight: 160,
-                    caretColor: editAiGenerating ? 'transparent' : COLORS.primary,
-                  }}
-                />
+                <div style={{ border: `1px solid ${COLORS.border}`, borderRadius: 8, overflow: 'hidden' }}>
+                  <RichEditor
+                    ref={editEditorRef}
+                    defaultValue={issue.description}
+                    onChange={setEditDesc}
+                    placeholder="Describe the issue in detail…"
+                    minHeight={160}
+                  />
+                </div>
               </div>
 
               {saveError && (

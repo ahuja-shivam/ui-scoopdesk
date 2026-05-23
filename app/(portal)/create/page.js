@@ -1,13 +1,19 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import dynamic from 'next/dynamic';
 import { Topbar } from '../../../components/topbar';
 import { Icons } from '../../../components/icons';
 import { COLORS } from '../../../lib/colors';
 import { CATEGORIES, PRIORITY_META, STATUS_META } from '../../../lib/data';
 import { useAuth } from '../../../components/auth-context';
 import { fmtSize } from '../../../lib/utils';
+
+const RichEditor = dynamic(
+  () => import('../../../components/rich-editor').then((m) => m.RichEditor),
+  { ssr: false, loading: () => <div style={{ height: 220, borderRadius: '0 0 8px 8px', background: COLORS.surfaceAlt }} /> },
+);
 
 function inputStyle(focused) {
   return {
@@ -192,12 +198,12 @@ export default function CreatePage() {
   const [submitError, setSubmitError] = useState(null);
   const [aiGenerating, setAiGenerating] = useState(false);
   const [aiBtnActive, setAiBtnActive]   = useState(false);
+  const editorRef = useRef(null);
 
   const generateDescription = async () => {
     if (aiGenerating || !title.trim()) return;
     setAiGenerating(true);
     setAiBtnActive(true);
-    setDescription('');
     setTimeout(() => setAiBtnActive(false), 600);
     try {
       const res = await fetch('/api/issues/generate-description', {
@@ -209,22 +215,27 @@ export default function CreatePage() {
         const body = await res.json().catch(() => ({}));
         throw new Error(body.error ?? `HTTP ${res.status}`);
       }
+      let text = '';
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
-        setDescription((prev) => prev + decoder.decode(value, { stream: true }));
+        text += decoder.decode(value, { stream: true });
       }
+      // Convert plain text to HTML paragraphs and push into Quill
+      const html = text.trim().split(/\n\n+/).map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
+      editorRef.current?.setHTML(html);
     } catch (err) {
-      setDescription(`Failed to generate: ${err.message}`);
+      editorRef.current?.setHTML(`<p>Failed to generate: ${err.message}</p>`);
     } finally {
       setAiGenerating(false);
     }
   };
 
   const titleRem = 120 - title.length;
-  const canSubmit = title.trim().length > 4 && category && description.trim().length > 10 && !submitting;
+  const descText = description.replace(/<[^>]+>/g, '').trim();
+  const canSubmit = title.trim().length > 4 && category && descText.length > 10 && !submitting;
 
   const addFile = (name, size) =>
     setFiles((fs) => [...fs, { name, size, id: Math.random().toString(36).slice(2) }]);
@@ -372,55 +383,15 @@ export default function CreatePage() {
           </div>
 
           {/* Description */}
-          <Field
-            label="Description"
-            required
-            helper="Be as specific as possible — affected users, steps to reproduce, error messages."
-          >
-            <div style={{
-              border: `1px solid ${focused === 'desc' ? COLORS.primary : COLORS.border}`,
-              borderRadius: 8,
-              background: COLORS.surface,
-              overflow: 'hidden',
-              transition: 'border-color 0.12s, box-shadow 0.12s',
-              boxShadow: focused === 'desc'
-                ? `0 0 0 3px color-mix(in oklch, ${COLORS.primary} 12%, transparent)`
-                : 'none',
-            }}>
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 2,
-                padding: '6px 8px',
-                borderBottom: `1px solid ${COLORS.border}`,
-                background: COLORS.surfaceAlt,
-              }}>
-                {[Icons.Bold, Icons.Italic, Icons.Link, Icons.List].map((I, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    style={{
-                      appearance: 'none',
-                      border: 0,
-                      background: 'transparent',
-                      cursor: 'pointer',
-                      width: 28,
-                      height: 28,
-                      borderRadius: 5,
-                      color: COLORS.inkMute,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                    onMouseEnter={(e) => e.currentTarget.style.background = 'var(--scp-surface-hover)'}
-                    onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
-                  >
-                    <I size={14} />
-                  </button>
-                ))}
-                <span style={{ width: 1, height: 16, background: COLORS.border, margin: '0 6px' }} />
-                <span style={{ fontSize: 11, color: COLORS.inkFaint, padding: '0 4px' }}>Markdown supported</span>
-                <span style={{ flex: 1 }} />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <span style={{ fontSize: 12.5, fontWeight: 500, color: COLORS.inkMute }}>
+                Description <span style={{ color: COLORS.critical }}>*</span>
+              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ fontSize: 11.5, color: COLORS.inkFaint }}>
+                  Be as specific as possible — affected users, steps to reproduce, error messages.
+                </span>
                 <button
                   type="button"
                   className="ai-gen-btn"
@@ -434,31 +405,21 @@ export default function CreatePage() {
                   {aiGenerating ? 'Generating…' : 'AI Draft'}
                 </button>
               </div>
-              <textarea
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                onFocus={() => setFocused('desc')}
-                onBlur={() => setFocused(null)}
-                placeholder={aiGenerating ? '' : 'Describe the issue in detail…'}
-                readOnly={aiGenerating}
-                rows={8}
-                style={{
-                  width: '100%',
-                  border: 0,
-                  outline: 'none',
-                  font: 'inherit',
-                  fontSize: 13.5,
-                  padding: '14px 14px',
-                  resize: 'vertical',
-                  minHeight: 160,
-                  color: COLORS.ink,
-                  lineHeight: 1.6,
-                  background: 'transparent',
-                  caretColor: aiGenerating ? 'transparent' : COLORS.primary,
-                }}
+            </div>
+            <div style={{
+              border: `1px solid ${COLORS.border}`,
+              borderRadius: 8,
+              overflow: 'hidden',
+              background: COLORS.surface,
+            }}>
+              <RichEditor
+                ref={editorRef}
+                placeholder="Describe the issue in detail…"
+                onChange={setDescription}
+                minHeight={180}
               />
             </div>
-          </Field>
+          </div>
 
           {/* Attachments */}
           <Field label="Attachments" helper="Logs, screenshots, exports. Max 25 MB per file.">

@@ -1,3 +1,76 @@
+@import 'quill/dist/quill.snow.css';
+
+/* ─── Quill overrides — match ScoopDesk design ───────────── */
+.scp-quill-wrap .ql-toolbar.ql-snow {
+  border: none;
+  border-bottom: 1px solid var(--scp-border);
+  background: var(--scp-surface-alt);
+  padding: 6px 8px;
+  font-family: inherit;
+  border-radius: 0;
+}
+.scp-quill-wrap .ql-container.ql-snow {
+  border: none;
+  font-family: inherit;
+  font-size: 13.5px;
+}
+.scp-quill-wrap .ql-editor {
+  padding: 14px;
+  color: var(--scp-ink);
+  line-height: 1.65;
+  min-height: 160px;
+}
+.scp-quill-wrap .ql-editor.ql-blank::before {
+  color: var(--scp-ink-faint);
+  font-style: normal;
+}
+.scp-quill-wrap .ql-snow .ql-stroke { stroke: var(--scp-ink-mute); }
+.scp-quill-wrap .ql-snow .ql-fill  { fill:   var(--scp-ink-mute); }
+.scp-quill-wrap .ql-snow .ql-picker { color: var(--scp-ink-mute); }
+.scp-quill-wrap .ql-snow.ql-toolbar button:hover .ql-stroke,
+.scp-quill-wrap .ql-snow.ql-toolbar button.ql-active .ql-stroke {
+  stroke: var(--scp-primary);
+}
+.scp-quill-wrap .ql-snow.ql-toolbar button:hover .ql-fill,
+.scp-quill-wrap .ql-snow.ql-toolbar button.ql-active .ql-fill {
+  fill: var(--scp-primary);
+}
+.scp-quill-wrap .ql-snow.ql-toolbar button:hover,
+.scp-quill-wrap .ql-snow.ql-toolbar button.ql-active {
+  color: var(--scp-primary);
+  background: var(--scp-primary-faint);
+  border-radius: 4px;
+}
+.scp-quill-wrap .ql-snow .ql-tooltip {
+  border: 1px solid var(--scp-border);
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+  background: var(--scp-surface);
+  color: var(--scp-ink);
+}
+.scp-quill-wrap .ql-snow .ql-tooltip input[type=text] {
+  border: 1px solid var(--scp-border);
+  border-radius: 6px;
+  padding: 4px 10px;
+  color: var(--scp-ink);
+  font-family: inherit;
+  font-size: 13px;
+  background: var(--scp-surface);
+  outline: none;
+}
+.scp-quill-wrap .ql-snow .ql-tooltip a.ql-action,
+.scp-quill-wrap .ql-snow .ql-tooltip a.ql-remove {
+  color: var(--scp-primary);
+}
+/* Dark mode */
+[data-theme="dark"] .scp-quill-wrap .ql-editor blockquote {
+  border-left-color: var(--scp-border);
+}
+[data-theme="dark"] .scp-quill-wrap .ql-editor pre.ql-syntax {
+  background: var(--scp-surface-code);
+  color: var(--scp-ink);
+}
+
 /* ─── Design tokens — light (default) ───────────────────── */
 :root {
   /* Brand */

@@ -17,7 +17,15 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     fetch('/api/me')
       .then((r) => (r.ok ? r.json() : null))
-      .then((user) => { setAuth(user); setLoading(false); })
+      .then(async (user) => {
+        if (!user) {
+          // No valid server session — clear any stale ST client session so
+          // doesSessionExist() stops returning true and the auth page shows login.
+          try { await stSignOut(); } catch {}
+        }
+        setAuth(user);
+        setLoading(false);
+      })
       .catch(() => setLoading(false));
   }, []);
 

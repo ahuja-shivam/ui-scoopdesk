@@ -27,6 +27,10 @@ export function middleware(request) {
   // Everything else requires a session
   const token = request.cookies.get('sAccessToken');
   if (!token) {
+    // API routes — return 401 so client-side fetch() gets JSON, not an HTML redirect
+    if (pathname.startsWith('/api/')) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     const url = request.nextUrl.clone();
     url.pathname = '/auth';
     return NextResponse.redirect(url);
