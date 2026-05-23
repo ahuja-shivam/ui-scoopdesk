@@ -153,10 +153,10 @@ export default function AuthPage({ params }) {
 
   useEffect(() => {
     doesSessionExist().then((exists) => {
-      if (exists) router.replace('/dashboard');
+      if (exists) window.location.href = '/dashboard';
       else setReady(true);
     });
-  }, [router]);
+  }, []);
 
   if (!ready) return null;
 
@@ -167,7 +167,9 @@ export default function AuthPage({ params }) {
     try {
       const res = await signIn({ formFields: [{ id: 'email', value: email }, { id: 'password', value: password }] });
       if (res.status === 'OK') {
-        router.replace('/dashboard');
+        // Hard navigation so AuthProvider reinitialises with the new session cookie.
+        // A soft router.replace() reuses the already-mounted provider which has auth=null.
+        window.location.href = '/dashboard';
       } else if (res.status === 'WRONG_CREDENTIALS_ERROR') {
         setError('Incorrect email or password.');
       } else {
