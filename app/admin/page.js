@@ -37,6 +37,7 @@ export default function AdminPage() {
   const [loading, setLoading]       = useState(false);
   const [error, setError]           = useState('');
   const [success, setSuccess]       = useState('');
+  const [inviteUrl, setInviteUrl]   = useState('');
 
   const [clients, setClients]       = useState([]);
   const [clientsLoading, setClientsLoading] = useState(false);
@@ -98,6 +99,7 @@ export default function AdminPage() {
     setSending(true);
     setError('');
     setSuccess('');
+    setInviteUrl('');
     try {
       const res = await fetch('/api/admin/invite', {
         method: 'POST',
@@ -112,7 +114,8 @@ export default function AdminPage() {
       });
       const d = await res.json();
       if (!res.ok) { setError(d.error || 'Failed to send invite'); return; }
-      setSuccess(`Invite sent to ${email}${isSuperuser ? ' as superuser (all clients)' : ` for "${selectedClient}"`}`);
+      setSuccess(`Invite created for ${email}${isSuperuser ? ' as superuser (all clients)' : ` for "${selectedClient}"`}`);
+      setInviteUrl(d.inviteUrl || '');
       setEmail(''); setName(''); setSelectedClient('');
       load();
     } catch { setError('Something went wrong.'); }
@@ -161,7 +164,25 @@ export default function AdminPage() {
       </div>
 
       {error   && <div style={{ padding: '12px 16px', background: '#fff0f0', border: '1px solid #ffa0a0', borderRadius: 8, color: '#c00', fontSize: 13.5 }}>{error}</div>}
-      {success && <div style={{ padding: '12px 16px', background: '#f0fff4', border: '1px solid #86efac', borderRadius: 8, color: '#15803d', fontSize: 13.5 }}>{success}</div>}
+      {success && (
+        <div style={{ padding: '14px 16px', background: '#f0fff4', border: '1px solid #86efac', borderRadius: 8, color: '#15803d', fontSize: 13.5, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div>{success}</div>
+          {inviteUrl && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 12, fontWeight: 500 }}>Invite link:</span>
+              <code style={{ flex: 1, fontSize: 12, background: '#dcfce7', padding: '4px 10px', borderRadius: 6, wordBreak: 'break-all', color: '#166534' }}>
+                {inviteUrl}
+              </code>
+              <button
+                onClick={() => { navigator.clipboard.writeText(inviteUrl); }}
+                style={{ appearance: 'none', border: '1px solid #86efac', background: 'white', color: '#15803d', padding: '4px 12px', borderRadius: 6, fontSize: 12, fontWeight: 500, cursor: 'pointer', whiteSpace: 'nowrap' }}
+              >
+                Copy link
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Send invite */}
       <div style={card}>
