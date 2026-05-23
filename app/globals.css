@@ -1,0 +1,138 @@
+/* ─── Design tokens — light (default) ───────────────────── */
+:root {
+  /* Brand */
+  --scp-primary:        oklch(0.32 0.05 215);
+  --scp-primary-hover:  oklch(0.28 0.06 215);
+  --scp-primary-faint:  oklch(0.96 0.012 215);
+  --scp-accent:         oklch(0.72 0.15 70);
+  --scp-accent-faint:   oklch(0.97 0.02 70);
+  --scp-accent-ink:     oklch(0.32 0.06 70);
+  --scp-sidebar-bg:     oklch(0.32 0.05 215);
+
+  /* Surfaces */
+  --scp-bg:             #FAFAF7;
+  --scp-surface:        #FFFFFF;
+  --scp-surface-alt:    oklch(0.985 0.003 230);
+  --scp-surface-hover:  oklch(0.975 0.003 230);
+  --scp-surface-you:    oklch(0.97 0.018 215);
+  --scp-surface-code:   oklch(0.96 0.004 230);
+  --scp-disabled-bg:    oklch(0.85 0.012 230);
+
+  /* Borders */
+  --scp-border:         oklch(0.92 0.005 220);
+  --scp-border-strong:  oklch(0.86 0.006 220);
+
+  /* Text */
+  --scp-ink:            oklch(0.22 0.02 230);
+  --scp-ink-mute:       oklch(0.48 0.015 230);
+  --scp-ink-faint:      oklch(0.62 0.012 230);
+
+  /* Color-mix bases for priority / soft badges */
+  --scp-mix-base: white;
+  --scp-mix-text: black;
+
+  /* Status badge colours */
+  --scp-status-open-bg:     oklch(0.96 0.025 250);
+  --scp-status-open-fg:     oklch(0.42 0.13 250);
+  --scp-status-progress-bg: oklch(0.96 0.04 70);
+  --scp-status-progress-fg: oklch(0.46 0.14 70);
+  --scp-status-hold-bg:     oklch(0.95 0.008 260);
+  --scp-status-hold-fg:     oklch(0.42 0.03 260);
+  --scp-status-resolved-bg: oklch(0.96 0.03 155);
+  --scp-status-resolved-fg: oklch(0.42 0.12 155);
+  --scp-status-closed-bg:   oklch(0.95 0.004 230);
+  --scp-status-closed-fg:   oklch(0.42 0.01 230);
+}
+
+/* ─── Dark mode overrides ────────────────────────────────── */
+[data-theme="dark"] {
+  --scp-primary:        oklch(0.62 0.09 215);
+  --scp-primary-hover:  oklch(0.67 0.10 215);
+  --scp-primary-faint:  oklch(0.20 0.025 215);
+  --scp-accent:         oklch(0.74 0.15 70);
+  --scp-accent-faint:   oklch(0.20 0.04 70);
+  --scp-accent-ink:     oklch(0.82 0.12 70);
+  --scp-sidebar-bg:     oklch(0.15 0.018 215);
+
+  --scp-bg:             oklch(0.14 0.008 230);
+  --scp-surface:        oklch(0.18 0.010 228);
+  --scp-surface-alt:    oklch(0.21 0.008 228);
+  --scp-surface-hover:  oklch(0.23 0.008 228);
+  --scp-surface-you:    oklch(0.22 0.025 215);
+  --scp-surface-code:   oklch(0.22 0.006 230);
+  --scp-disabled-bg:    oklch(0.28 0.008 230);
+
+  --scp-border:         oklch(0.26 0.008 220);
+  --scp-border-strong:  oklch(0.32 0.008 220);
+
+  --scp-ink:            oklch(0.93 0.005 230);
+  --scp-ink-mute:       oklch(0.68 0.012 230);
+  --scp-ink-faint:      oklch(0.50 0.010 230);
+
+  --scp-mix-base: oklch(0.22 0.006 230);
+  --scp-mix-text: white;
+
+  --scp-status-open-bg:     oklch(0.22 0.04 250);
+  --scp-status-open-fg:     oklch(0.72 0.14 250);
+  --scp-status-progress-bg: oklch(0.22 0.04 70);
+  --scp-status-progress-fg: oklch(0.74 0.15 70);
+  --scp-status-hold-bg:     oklch(0.21 0.01 260);
+  --scp-status-hold-fg:     oklch(0.62 0.04 260);
+  --scp-status-resolved-bg: oklch(0.21 0.04 155);
+  --scp-status-resolved-fg: oklch(0.70 0.13 155);
+  --scp-status-closed-bg:   oklch(0.21 0.005 230);
+  --scp-status-closed-fg:   oklch(0.60 0.01 230);
+}
+
+/* ─── Theme transition (only active during toggle) ───────── */
+.theme-transitioning *,
+.theme-transitioning *::before,
+.theme-transitioning *::after {
+  transition:
+    background-color 0.25s ease,
+    background 0.25s ease,
+    color 0.25s ease,
+    border-color 0.25s ease,
+    fill 0.25s ease,
+    stroke 0.25s ease,
+    box-shadow 0.25s ease !important;
+}
+
+/* ─── Base reset ─────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  font-family: 'Geist', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  background: var(--scp-bg);
+  color: var(--scp-ink);
+}
+
+/* ─── Scrollbar ──────────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--scp-border-strong);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover { background: var(--scp-ink-faint); }
+
+/* ─── Focus ──────────────────────────────────────────────── */
+:focus-visible {
+  outline: 2px solid var(--scp-primary);
+  outline-offset: 2px;
+}
+:focus:not(:focus-visible) { outline: none; }
+
+/* ─── Selection ──────────────────────────────────────────── */
+::selection {
+  background: color-mix(in oklch, var(--scp-primary) 18%, transparent);
+  color: inherit;
+}

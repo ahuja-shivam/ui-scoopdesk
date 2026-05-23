@@ -1,0 +1,23 @@
+{
+  "name": "scoopdesk",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "@aws-sdk/client-bedrock": "^3.1053.0",
+    "@aws-sdk/client-bedrock-runtime": "^3.1053.0",
+    "@supabase/supabase-js": "^2.106.1",
+    "jose": "^6.2.3",
+    "next": "^15.3.2",
+    "nodemailer": "^8.0.7",
+    "react": "^19",
+    "react-dom": "^19",
+    "resend": "^6.12.3",
+    "supertokens-node": "^24.0.2",
+    "supertokens-web-js": "^0.16.0"
+  }
+}
