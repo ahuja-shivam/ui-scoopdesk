@@ -9,9 +9,9 @@ export async function GET(req) {
     if (err) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     try {
       const { metadata } = await getUserMetadata(session.getUserId());
-      // Superusers see all clients; regular users are scoped to their assigned client
-      const clientFilter = metadata?.superuser ? null : (metadata?.fiberyClient ?? null);
-      const issues = await listIssues(clientFilter);
+      // Superusers see all projects; regular users are scoped to their assigned project
+      const projectFilter = metadata?.superuser ? null : (metadata?.fiberyClient ?? null);
+      const issues = await listIssues(projectFilter);
       return NextResponse.json(issues);
     } catch (e) {
       console.error('[GET /api/issues]', e.message);
@@ -27,13 +27,15 @@ export async function POST(req) {
       const { title, category, priority, description } = await req.json();
       if (!title?.trim()) return NextResponse.json({ error: 'title is required' }, { status: 400 });
 
-      // Associate new issues with the user's client automatically
+      // Associate new issues with the user's project + client automatically
       const { metadata } = await getUserMetadata(session.getUserId());
+      const userProject = metadata?.fiberyClient ?? null;
       const result = await createIssue({
         title,
-        category: metadata?.fiberyClient ?? category,
+        category: userProject ?? category,
         priority,
         description,
+        projectName: userProject,
       });
       return NextResponse.json(result, { status: 201 });
     } catch (e) {
