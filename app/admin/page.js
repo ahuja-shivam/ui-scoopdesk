@@ -71,15 +71,15 @@ export default function AdminPage() {
   const loadClients = useCallback(async () => {
     setClientsLoading(true);
     try {
-      const res = await fetch('/api/admin/clients', { headers: headers() });
+      const res = await fetch('/api/admin/projects', { headers: headers() });
       const body = await res.json();
       if (res.ok) {
         setClients(body);
       } else {
-        setError(`Could not load clients: ${body.error ?? res.status}`);
+        setError(`Could not load projects: ${body.error ?? res.status}`);
       }
     } catch (e) {
-      setError(`Could not load clients: ${e.message}`);
+      setError(`Could not load projects: ${e.message}`);
     } finally {
       setClientsLoading(false);
     }
@@ -119,7 +119,7 @@ export default function AdminPage() {
       });
       const d = await res.json();
       if (!res.ok) { setError(d.error || 'Failed to send invite'); return; }
-      setSuccess(`Invite created for ${email}${isSuperuser ? ' as superuser (all clients)' : ` for "${selectedClient}"`}`);
+      setSuccess(`Invite created for ${email}${isSuperuser ? ' as superuser (all projects)' : ` for project "${selectedClient}"`}`);
       setInviteUrl(d.inviteUrl || '');
       setEmail(''); setName(''); setSelectedClient('');
       load();
@@ -225,7 +225,7 @@ export default function AdminPage() {
             <Field label="Email *" type="email" value={email} onChange={setEmail} placeholder="client@company.com" />
             <Field label="Name (optional)" value={name} onChange={setName} placeholder="Jordan Hale" />
             <label style={{ display: 'flex', flexDirection: 'column', gap: 5, flex: 1, minWidth: 200 }}>
-              <span style={{ fontSize: 12, fontWeight: 500, color: COLORS.inkMute }}>Client * (from Fibery)</span>
+              <span style={{ fontSize: 12, fontWeight: 500, color: COLORS.inkMute }}>Project * (from Fibery)</span>
               <select
                 value={selectedClient}
                 onChange={(e) => setSelectedClient(e.target.value)}
@@ -236,9 +236,9 @@ export default function AdminPage() {
                   outline: 'none', cursor: 'pointer',
                 }}
               >
-                <option value="">{clientsLoading ? 'Loading clients…' : '— Select access level —'}</option>
-                <option value="__superuser__">⭐ Superuser — all clients</option>
-                <optgroup label="Single client">
+                <option value="">{clientsLoading ? 'Loading projects…' : '— Select access level —'}</option>
+                <option value="__superuser__">⭐ Superuser — all projects</option>
+                <optgroup label="Single project">
                   {clients.map((c) => (
                     <option key={c.id ?? c.name} value={c.name}>{c.name}</option>
                   ))}
@@ -341,7 +341,7 @@ export default function AdminPage() {
 
               {!editSuperuser && (
                 <label style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                  <span style={{ fontSize: 12, fontWeight: 500, color: COLORS.inkMute }}>Client (from Fibery)</span>
+                  <span style={{ fontSize: 12, fontWeight: 500, color: COLORS.inkMute }}>Project (from Fibery)</span>
                   <select
                     value={editClient}
                     onChange={(e) => setEditClient(e.target.value)}
