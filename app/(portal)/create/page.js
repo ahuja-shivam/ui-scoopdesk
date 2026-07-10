@@ -204,6 +204,8 @@ export default function CreatePage() {
   const [submitError, setSubmitError] = useState(null);
   const [aiGenerating, setAiGenerating] = useState(false);
   const [aiBtnActive, setAiBtnActive]   = useState(false);
+  const [aiTitleGenerating, setAiTitleGenerating] = useState(false);
+  const [aiTitleBtnActive, setAiTitleBtnActive]   = useState(false);
   const editorRef = useRef(null);
 
   const generateDescription = async () => {
@@ -236,6 +238,28 @@ export default function CreatePage() {
       editorRef.current?.setHTML(`<p>Failed to generate: ${err.message}</p>`);
     } finally {
       setAiGenerating(false);
+    }
+  };
+
+  const generateTitle = async () => {
+    const plainDescription = description.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    if (aiTitleGenerating || plainDescription.length <= 10) return;
+    setAiTitleGenerating(true);
+    setAiTitleBtnActive(true);
+    setTimeout(() => setAiTitleBtnActive(false), 600);
+    try {
+      const res = await fetch('/api/issues/generate-title', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ description: plainDescription, category, priority, firm: auth?.firm }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+      setTitle((data.title ?? '').slice(0, 120));
+    } catch (err) {
+      setSubmitError(`Failed to generate title: ${err.message}`);
+    } finally {
+      setAiTitleGenerating(false);
     }
   };
 
@@ -383,7 +407,27 @@ export default function CreatePage() {
           }}
         >
           {/* Title */}
-          <Field label="Issue title" required helper={`${titleRem} characters left`}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <span style={{ fontSize: 12.5, fontWeight: 500, color: COLORS.inkMute }}>
+                Issue title <span style={{ color: COLORS.critical }}>*</span>
+              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ fontSize: 11.5, color: COLORS.inkFaint }}>{titleRem} characters left</span>
+                <button
+                  type="button"
+                  className="ai-gen-btn"
+                  onClick={generateTitle}
+                  disabled={aiTitleGenerating || descText.length <= 10}
+                  title={descText.length <= 10 ? 'Add a description first' : 'Generate title with AI'}
+                >
+                  <span className={`ai-gen-icon${aiTitleBtnActive ? ' active' : ''}`}>
+                    <Icons.Sparkles size={12} />
+                  </span>
+                  {aiTitleGenerating ? 'Generating…' : 'AI Draft'}
+                </button>
+              </div>
+            </div>
             <input
               value={title}
               maxLength={120}
@@ -393,7 +437,7 @@ export default function CreatePage() {
               placeholder="Brief one-line summary of the issue"
               style={inputStyle(focused === 'title')}
             />
-          </Field>
+          </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
             <Field label="Category" required>
