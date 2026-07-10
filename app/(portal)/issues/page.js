@@ -48,6 +48,47 @@ function Select({ value, onChange, label, options, icon: IconC }) {
   );
 }
 
+function ScopeToggle({ value, onChange }) {
+  return (
+    <div style={{
+      display: 'inline-flex',
+      border: `1px solid ${COLORS.border}`,
+      borderRadius: 8,
+      padding: 2,
+      background: COLORS.surface,
+    }}>
+      {[
+        { key: 'mine', label: 'Only mine' },
+        { key: 'all',  label: 'All issues' },
+      ].map((o) => {
+        const active = value === o.key;
+        return (
+          <button
+            key={o.key}
+            type="button"
+            onClick={() => onChange(o.key)}
+            style={{
+              appearance: 'none',
+              border: 0,
+              cursor: 'pointer',
+              borderRadius: 6,
+              padding: '0 12px',
+              height: 30,
+              font: 'inherit',
+              fontSize: 12.5,
+              fontWeight: active ? 500 : 400,
+              background: active ? COLORS.primary : 'transparent',
+              color: active ? 'white' : COLORS.inkMute,
+            }}
+          >
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function Skeleton() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
@@ -74,18 +115,20 @@ export default function IssuesPage() {
   const [status, setStatus]     = useState('All');
   const [priority, setPriority] = useState('All');
   const [category, setCategory] = useState('All');
+  const [scope, setScope]       = useState('mine');
   const [page, setPage]         = useState(1);
   const PER_PAGE = 8;
 
   useEffect(() => {
-    fetch('/api/issues')
+    setLoading(true);
+    fetch(`/api/issues${scope === 'mine' ? '?scope=mine' : ''}`)
       .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json();
       })
       .then((data) => { setIssues(data); setLoading(false); })
       .catch((e) => { setError(e.message); setLoading(false); });
-  }, []);
+  }, [scope]);
 
   // Derive unique categories from live data
   const categories = useMemo(
@@ -151,6 +194,7 @@ export default function IssuesPage() {
           gap: 12,
         }}>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+            <ScopeToggle value={scope} onChange={(v) => { setScope(v); setPage(1); }} />
             <div style={{
               display: 'inline-flex',
               alignItems: 'center',

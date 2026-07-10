@@ -154,12 +154,8 @@ function Dropzone({ onAdd }) {
       onDrop={(e) => {
         e.preventDefault();
         setOver(false);
-        [...e.dataTransfer.files].forEach((f) => onAdd(f.name, fmtSize(f.size)));
+        [...e.dataTransfer.files].forEach(onAdd);
       }}
-      onClick={() => onAdd(
-        `screenshot-${Math.floor(Math.random() * 99)}.png`,
-        `${(Math.random() * 2 + 0.3).toFixed(1)} MB`
-      )}
       style={{
         border: `1.5px dashed ${over ? COLORS.primary : COLORS.borderStrong}`,
         background: over ? COLORS.primaryFaint : COLORS.surfaceAlt,
@@ -173,6 +169,16 @@ function Dropzone({ onAdd }) {
         transition: 'all 0.15s',
       }}
     >
+      <input
+        type="file"
+        multiple
+        accept=".png,.jpg,.jpeg,.pdf,.log,.csv,image/*"
+        style={{ display: 'none' }}
+        onChange={(e) => {
+          [...e.target.files].forEach(onAdd);
+          e.target.value = '';
+        }}
+      />
       <Icons.Upload size={22} stroke={over ? COLORS.primary : COLORS.inkMute} />
       <div style={{ fontSize: 13, color: COLORS.ink, fontWeight: 500 }}>
         Drop files here, or <span style={{ color: COLORS.primary }}>browse</span>
@@ -198,6 +204,8 @@ export default function CreatePage() {
   const [submitError, setSubmitError] = useState(null);
   const [aiGenerating, setAiGenerating] = useState(false);
   const [aiBtnActive, setAiBtnActive]   = useState(false);
+  const [aiTitleGenerating, setAiTitleGenerating] = useState(false);
+  const [aiTitleBtnActive, setAiTitleBtnActive]   = useState(false);
   const editorRef = useRef(null);
 
   const generateDescription = async () => {
@@ -233,12 +241,41 @@ export default function CreatePage() {
     }
   };
 
+  const generateTitle = async () => {
+    const plainDescription = description.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    if (aiTitleGenerating || plainDescription.length <= 10) return;
+    setAiTitleGenerating(true);
+    setAiTitleBtnActive(true);
+    setTimeout(() => setAiTitleBtnActive(false), 600);
+    try {
+      const res = await fetch('/api/issues/generate-title', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ description: plainDescription, category, priority, firm: auth?.firm }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+      setTitle((data.title ?? '').slice(0, 120));
+    } catch (err) {
+      setSubmitError(`Failed to generate title: ${err.message}`);
+    } finally {
+      setAiTitleGenerating(false);
+    }
+  };
+
   const titleRem = 120 - title.length;
   const descText = description.replace(/<[^>]+>/g, '').trim();
   const canSubmit = title.trim().length > 4 && category && descText.length > 10 && !submitting;
 
-  const addFile = (name, size) =>
-    setFiles((fs) => [...fs, { name, size, id: Math.random().toString(36).slice(2) }]);
+  const MAX_FILE_SIZE = 25 * 1024 * 1024;
+
+  const addFile = (file) => {
+    if (file.size > MAX_FILE_SIZE) {
+      setSubmitError(`${file.name} exceeds 25 MB and was skipped.`);
+      return;
+    }
+    setFiles((fs) => [...fs, { file, name: file.name, size: fmtSize(file.size), id: Math.random().toString(36).slice(2) }]);
+  };
   const removeFile = (id) => setFiles((fs) => fs.filter((f) => f.id !== id));
 
   const handleSubmit = async (e) => {
@@ -254,6 +291,24 @@ export default function CreatePage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+
+      if (files.length) {
+        const formData = new FormData();
+        files.forEach((f) => formData.append('files', f.file));
+        try {
+          const uploadRes = await fetch(`/api/issues/${data.fiberyId}/attachments`, {
+            method: 'POST',
+            body: formData,
+          });
+          if (!uploadRes.ok) {
+            const body = await uploadRes.json().catch(() => ({}));
+            console.error('Attachment upload failed:', body.error);
+          }
+        } catch (uploadErr) {
+          console.error('Attachment upload failed:', uploadErr.message);
+        }
+      }
+
       setCreatedId(data.id);
     } catch (err) {
       setSubmitError(err.message);
@@ -352,7 +407,27 @@ export default function CreatePage() {
           }}
         >
           {/* Title */}
-          <Field label="Issue title" required helper={`${titleRem} characters left`}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <span style={{ fontSize: 12.5, fontWeight: 500, color: COLORS.inkMute }}>
+                Issue title <span style={{ color: COLORS.critical }}>*</span>
+              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ fontSize: 11.5, color: COLORS.inkFaint }}>{titleRem} characters left</span>
+                <button
+                  type="button"
+                  className="ai-gen-btn"
+                  onClick={generateTitle}
+                  disabled={aiTitleGenerating || descText.length <= 10}
+                  title={descText.length <= 10 ? 'Add a description first' : 'Generate title with AI'}
+                >
+                  <span className={`ai-gen-icon${aiTitleBtnActive ? ' active' : ''}`}>
+                    <Icons.Sparkles size={12} />
+                  </span>
+                  {aiTitleGenerating ? 'Generating…' : 'AI Draft'}
+                </button>
+              </div>
+            </div>
             <input
               value={title}
               maxLength={120}
@@ -362,7 +437,7 @@ export default function CreatePage() {
               placeholder="Brief one-line summary of the issue"
               style={inputStyle(focused === 'title')}
             />
-          </Field>
+          </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
             <Field label="Category" required>
