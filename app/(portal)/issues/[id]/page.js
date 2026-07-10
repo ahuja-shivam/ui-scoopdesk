@@ -15,7 +15,7 @@ const RichEditor = dynamic(
   () => import('../../../../components/rich-editor').then((m) => m.RichEditor),
   { ssr: false, loading: () => <div style={{ height: 160, background: 'var(--scp-surface-alt)' }} /> },
 );
-import { fmtDate, fmtDateTime } from '../../../../lib/utils';
+import { fmtDate, fmtDateTime, fmtSize } from '../../../../lib/utils';
 
 const sectionTitleSty = {
   margin: '0 0 14px',
@@ -58,16 +58,17 @@ function CommentItem({ entry, isYou }) {
             {fmtDateTime(entry.ts)}
           </span>
         </div>
-        <div style={{
-          background: isYou ? COLORS.surfaceYou : COLORS.surfaceAlt,
-          border: `1px solid ${COLORS.border}`,
-          borderRadius: 10,
-          padding: '11px 14px',
-          fontSize: 13.5,
-          color: COLORS.ink,
-          lineHeight: 1.55,
-          whiteSpace: 'pre-wrap',
-        }}>{entry.text}</div>
+        <div
+          className="prose-desc"
+          style={{
+            background: isYou ? COLORS.surfaceYou : COLORS.surfaceAlt,
+            border: `1px solid ${COLORS.border}`,
+            borderRadius: 10,
+            padding: '11px 14px',
+            fontSize: 13.5,
+          }}
+          dangerouslySetInnerHTML={{ __html: entry.text }}
+        />
       </div>
     </li>
   );
@@ -110,6 +111,8 @@ export default function DetailPage() {
   const [error, setError]         = useState(null);
   const [comments, setComments]   = useState([]);
   const [comment, setComment]     = useState('');
+  const [commentFiles, setCommentFiles] = useState([]);
+  const commentFileInputRef = useRef(null);
   const [posting, setPosting]         = useState(false);
   const [postError, setPostError]     = useState(null);
   const [focused, setFocused]         = useState(false);
@@ -207,20 +210,35 @@ export default function DetailPage() {
       .catch((e) => { setError(e.message); setLoading(false); });
   }, [rawId]);
 
+  const MAX_FILE_SIZE = 25 * 1024 * 1024;
+
+  const addCommentFile = (file) => {
+    if (file.size > MAX_FILE_SIZE) {
+      setPostError(`${file.name} exceeds 25 MB and was skipped.`);
+      return;
+    }
+    setCommentFiles((fs) => [...fs, { file, name: file.name, size: fmtSize(file.size), id: Math.random().toString(36).slice(2) }]);
+  };
+  const removeCommentFile = (id) => setCommentFiles((fs) => fs.filter((f) => f.id !== id));
+
   const post = async () => {
-    if (!comment.trim() || posting || !issue) return;
+    if ((!comment.trim() && commentFiles.length === 0) || posting || !issue) return;
     setPosting(true);
     setPostError(null);
     try {
+      const formData = new FormData();
+      formData.append('text', comment.trim());
+      commentFiles.forEach((f) => formData.append('files', f.file));
+
       const res = await fetch(`/api/issues/${issue.fiberyId}/comments`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: comment.trim() }),
+        body: formData,
       });
       if (res.ok) {
         const newComment = await res.json();
         setComments((prev) => [...prev, newComment]);
         setComment('');
+        setCommentFiles([]);
       } else {
         const body = await res.json().catch(() => ({}));
         setPostError(body.error ?? `Failed to post (${res.status})`);
@@ -385,6 +403,11 @@ export default function DetailPage() {
         }
         .prose-desc hr { border: none; border-top: 1px solid ${COLORS.border}; margin: 14px 0; }
         .prose-desc strong { font-weight: 600; }
+        .prose-desc img {
+          max-width: 100%; height: auto; border-radius: 8px;
+          border: 1px solid ${COLORS.border}; margin: 6px 0; display: block;
+        }
+        .prose-desc div { margin: 0; }
       `}</style>
 
       <Topbar title={issue.id} breadcrumb={breadcrumb} />
@@ -690,12 +713,12 @@ export default function DetailPage() {
               <ol style={{ margin: '6px 0 0', padding: 0, listStyle: 'none', position: 'relative' }}>
                 <span style={{ position: 'absolute', left: 13, top: 12, bottom: 12, width: 1, background: COLORS.border }} />
                 {comments.map((c) => {
-                  // Detect portal-user comments by the "**Name:** " prefix written by addComment
-                  const authorMatch = c.text.match(/^\*\*(.+?):\*\*\s*/);
+                  // Detect portal-user comments by the "<strong>Name:</strong> " prefix written by addComment
+                  const authorMatch = c.text.match(/^<p>\s*<strong>(.+?):<\/strong>\s*/i);
                   const isYou = authorMatch
                     ? authorMatch[1] === (auth?.name ?? 'Portal User')
                     : false;
-                  const displayText = authorMatch ? c.text.replace(authorMatch[0], '') : c.text;
+                  const displayText = authorMatch ? c.text.replace(authorMatch[0], '<p>') : c.text;
                   return (
                     <CommentItem
                       key={c.id}
@@ -737,10 +760,53 @@ export default function DetailPage() {
                   }}
                 />
               </div>
+
+              {commentFiles.length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 10 }}>
+                  {commentFiles.map((f) => (
+                    <div key={f.id} style={{
+                      display: 'flex', alignItems: 'center', gap: 8,
+                      padding: '6px 8px', border: `1px solid ${COLORS.border}`,
+                      borderRadius: 6, background: COLORS.surface,
+                    }}>
+                      <Icons.Paperclip size={13} stroke={COLORS.inkMute} />
+                      <span style={{ flex: 1, fontSize: 12, color: COLORS.ink, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {f.name}
+                      </span>
+                      <span style={{ fontSize: 11, color: COLORS.inkFaint, fontFamily: '"Geist Mono", monospace' }}>
+                        {f.size}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => removeCommentFile(f.id)}
+                        style={{ appearance: 'none', border: 0, background: 'transparent', cursor: 'pointer', color: COLORS.inkFaint, padding: 2, display: 'inline-flex' }}
+                      >
+                        <Icons.X size={12} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}>
                 <div style={{ display: 'flex', gap: 4 }}>
-                  {[Icons.Paperclip, Icons.Bold, Icons.Italic].map((I, i) => (
-                    <button key={i} style={{
+                  <input
+                    ref={commentFileInputRef}
+                    type="file"
+                    multiple
+                    accept=".png,.jpg,.jpeg,.pdf,.log,.csv,image/*"
+                    style={{ display: 'none' }}
+                    onChange={(e) => {
+                      [...e.target.files].forEach(addCommentFile);
+                      e.target.value = '';
+                    }}
+                  />
+                  {[
+                    { I: Icons.Paperclip, onClick: () => commentFileInputRef.current?.click() },
+                    { I: Icons.Bold },
+                    { I: Icons.Italic },
+                  ].map(({ I, onClick }, i) => (
+                    <button key={i} type="button" onClick={onClick} style={{
                       appearance: 'none', border: 0, background: 'transparent', cursor: 'pointer',
                       width: 26, height: 26, borderRadius: 5, color: COLORS.inkMute,
                       display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
@@ -749,8 +815,8 @@ export default function DetailPage() {
                 </div>
                 <button
                   onClick={post}
-                  disabled={!comment.trim() || posting}
-                  style={{ ...btnPrimary(!comment.trim() || posting), height: 32, padding: '0 14px', fontSize: 12.5 }}
+                  disabled={(!comment.trim() && commentFiles.length === 0) || posting}
+                  style={{ ...btnPrimary((!comment.trim() && commentFiles.length === 0) || posting), height: 32, padding: '0 14px', fontSize: 12.5 }}
                 >
                   <Icons.Send size={13} /> {posting ? 'Posting…' : 'Post reply'}
                 </button>
@@ -817,9 +883,34 @@ export default function DetailPage() {
 
           <div style={{ background: COLORS.surface, border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: 18 }}>
             <h4 style={sidePanelTitleSty}>Attachments</h4>
-            <div style={{ fontSize: 12, color: COLORS.inkFaint, padding: '4px 0' }}>
-              No attachments.
-            </div>
+            {issue.attachments?.length ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
+                {issue.attachments.map((f) => (
+                  <a
+                    key={f.id}
+                    href={`/api/issues/${issue.fiberyId}/attachments/${f.id}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: 8,
+                      fontSize: 12, color: COLORS.ink, textDecoration: 'none',
+                    }}
+                  >
+                    <Icons.Paperclip size={13} stroke={COLORS.inkMute} />
+                    <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {f.name}
+                    </span>
+                    <span style={{ fontSize: 11, color: COLORS.inkFaint, fontFamily: '"Geist Mono", monospace' }}>
+                      {fmtSize(f.size)}
+                    </span>
+                  </a>
+                ))}
+              </div>
+            ) : (
+              <div style={{ fontSize: 12, color: COLORS.inkFaint, padding: '4px 0' }}>
+                No attachments.
+              </div>
+            )}
           </div>
         </aside>
       </div>

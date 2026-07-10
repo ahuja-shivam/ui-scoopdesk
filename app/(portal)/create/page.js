@@ -154,12 +154,8 @@ function Dropzone({ onAdd }) {
       onDrop={(e) => {
         e.preventDefault();
         setOver(false);
-        [...e.dataTransfer.files].forEach((f) => onAdd(f.name, fmtSize(f.size)));
+        [...e.dataTransfer.files].forEach(onAdd);
       }}
-      onClick={() => onAdd(
-        `screenshot-${Math.floor(Math.random() * 99)}.png`,
-        `${(Math.random() * 2 + 0.3).toFixed(1)} MB`
-      )}
       style={{
         border: `1.5px dashed ${over ? COLORS.primary : COLORS.borderStrong}`,
         background: over ? COLORS.primaryFaint : COLORS.surfaceAlt,
@@ -173,6 +169,16 @@ function Dropzone({ onAdd }) {
         transition: 'all 0.15s',
       }}
     >
+      <input
+        type="file"
+        multiple
+        accept=".png,.jpg,.jpeg,.pdf,.log,.csv,image/*"
+        style={{ display: 'none' }}
+        onChange={(e) => {
+          [...e.target.files].forEach(onAdd);
+          e.target.value = '';
+        }}
+      />
       <Icons.Upload size={22} stroke={over ? COLORS.primary : COLORS.inkMute} />
       <div style={{ fontSize: 13, color: COLORS.ink, fontWeight: 500 }}>
         Drop files here, or <span style={{ color: COLORS.primary }}>browse</span>
@@ -237,8 +243,15 @@ export default function CreatePage() {
   const descText = description.replace(/<[^>]+>/g, '').trim();
   const canSubmit = title.trim().length > 4 && category && descText.length > 10 && !submitting;
 
-  const addFile = (name, size) =>
-    setFiles((fs) => [...fs, { name, size, id: Math.random().toString(36).slice(2) }]);
+  const MAX_FILE_SIZE = 25 * 1024 * 1024;
+
+  const addFile = (file) => {
+    if (file.size > MAX_FILE_SIZE) {
+      setSubmitError(`${file.name} exceeds 25 MB and was skipped.`);
+      return;
+    }
+    setFiles((fs) => [...fs, { file, name: file.name, size: fmtSize(file.size), id: Math.random().toString(36).slice(2) }]);
+  };
   const removeFile = (id) => setFiles((fs) => fs.filter((f) => f.id !== id));
 
   const handleSubmit = async (e) => {
@@ -254,6 +267,24 @@ export default function CreatePage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+
+      if (files.length) {
+        const formData = new FormData();
+        files.forEach((f) => formData.append('files', f.file));
+        try {
+          const uploadRes = await fetch(`/api/issues/${data.fiberyId}/attachments`, {
+            method: 'POST',
+            body: formData,
+          });
+          if (!uploadRes.ok) {
+            const body = await uploadRes.json().catch(() => ({}));
+            console.error('Attachment upload failed:', body.error);
+          }
+        } catch (uploadErr) {
+          console.error('Attachment upload failed:', uploadErr.message);
+        }
+      }
+
       setCreatedId(data.id);
     } catch (err) {
       setSubmitError(err.message);

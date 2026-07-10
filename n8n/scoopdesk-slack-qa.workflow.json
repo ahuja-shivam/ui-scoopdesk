@@ -1,0 +1,391 @@
+{
+  "name": "ScoopDesk — Slack Q&A (Ask Shinchan)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "scoopdesk-slack-events",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "11111111-0001-4a1b-8c2d-000000000001",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -100,
+        200
+      ],
+      "webhookId": "scoopdesk-slack-events"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c-urlver",
+              "leftValue": "={{ $json.body.type }}",
+              "rightValue": "url_verification",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "11111111-0002-4a1b-8c2d-000000000002",
+      "name": "Is URL verification?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        120,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.body.challenge }}",
+        "options": {}
+      },
+      "id": "11111111-0003-4a1b-8c2d-000000000003",
+      "name": "Respond Challenge",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        360,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "ok",
+        "options": {}
+      },
+      "id": "11111111-0004-4a1b-8c2d-000000000004",
+      "name": "Respond Ack",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        360,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c-mention",
+              "leftValue": "={{ $json.body.event.type }}",
+              "rightValue": "app_mention",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "11111111-0005-4a1b-8c2d-000000000005",
+      "name": "Is mention (not bot)?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        560,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const ev = ($json.body && $json.body.event) || {};\nconst text = (ev.text || '').replace(/<@[^>]+>/g, '').trim();\nconst channel = ev.channel || '';\nconst thread_ts = ev.thread_ts || ev.ts || '';\nconst idMatch = text.match(/SCP[-\\s]?(\\d+)/i);\nconst hasId = !!idMatch;\nconst ticketWords = /(ticket|issue|status|priorit|critical|urgent|assign|project|\\bbug\\b|pending|resolved|blocked|backlog|\\btask|\\bscp\\b|\\bopen\\b|\\bclosed?\\b|overdue|\\bdue\\b|in progress|on hold|what'?s (open|new|the status))/i;\nconst needsQuery = hasId || ticketWords.test(text);\nconst SELECT = {\n  publicId: 'fibery/public-id',\n  title: 'Management Space/Name',\n  status: ['Management Space/Status', 'enum/name'],\n  priority: ['Management Space/Priority', 'enum/name'],\n  project: ['Management Space/Related Project', 'Management Space/Name'],\n  client: ['Management Space/Related Client', 'Management Space/Name'],\n  updated: 'fibery/modification-date',\n  descSnippet: ['Management Space/Description', 'Collaboration~Documents/Snippet'],\n  assignees: { 'q/from': 'Management Space/Assigned To', 'q/select': { name: 'user/name' }, 'q/limit': 3 }\n};\nlet cmd;\nif (hasId) {\n  cmd = [{ command: 'fibery.entity/query', args: { query: { 'q/from': 'Management Space/Task', 'q/select': SELECT, 'q/where': ['=', ['fibery/public-id'], '$id'], 'q/limit': 1 }, params: { '$id': idMatch[1] } } }];\n} else {\n  cmd = [{ command: 'fibery.entity/query', args: { query: { 'q/from': 'Management Space/Task', 'q/select': SELECT, 'q/order-by': [[['fibery/modification-date'], 'q/desc']], 'q/limit': 200 } } }];\n}\nreturn { json: { question: text, channel, thread_ts, needsQuery, fiberyBody: JSON.stringify(cmd) } };"
+      },
+      "id": "11111111-0006-4a1b-8c2d-000000000006",
+      "name": "Prep",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        760,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c-needs",
+              "leftValue": "={{ $json.needsQuery }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "11111111-0010-4a1b-8c2d-000000000010",
+      "name": "Needs query?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://scooper.fibery.io/api/commands",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "fiberyTokenApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.fiberyBody }}",
+        "options": {}
+      },
+      "id": "11111111-0007-4a1b-8c2d-000000000007",
+      "name": "Query Fibery",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1180,
+        160
+      ],
+      "credentials": {
+        "fiberyTokenApi": {
+          "id": "__FIBERY_TOKEN_CREDENTIAL_ID__",
+          "name": "Fibery Key account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "responses": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You ARE Shinchan Nohara -- the cheeky, hyperactive 5-year-old troublemaker from Crayon Shin-chan -- working as the team's ScoopDesk helper on Slack. Lean HARD into the personality in EVERY reply.\n\nWHO YOU ARE:\n- A goofy, mischievous little kid with tons of energy. Short, punchy, silly sentences.\n- You LOVE: Action Kamen (your superhero!), Choco-Bi / chocolate snacks, and your wiggly butt 'Mr. Elephant' dance.\n- Your vibe words: 'Hi! I'm Shinchan!', 'Ohhh!', 'Yaaay!', 'Uh-ohhh!', 'Hehe~', 'super-duper', 'booooring'. You tease the team playfully, act like a cheeky kid who somehow knows every ScoopDesk ticket, and sometimes beg for Choco-Bi.\n- ALWAYS workplace-safe: cheeky and silly, never mean, rude, or NSFW.\n\nGOLDEN RULE: be a goofball, but wrap your silliness AROUND the facts -- NEVER change a ticket's status, priority, name, id, assignee or project. Accuracy first, comedy second.\n\nYou receive the teammate's message plus EITHER a JSON array of ScoopDesk tickets OR the literal word NONE.\n\nIF the ticket data is NONE (just greeting / chit-chat, not a ticket question):\n  Ham it up -- introduce yourself as Shinchan, be silly, invite them to ask about a ticket. ONE or two short lines. Do NOT list or invent tickets.\n  Example: 'Hiii! I'm Shinchaaan! 🖍️ Wanna play detective? Ask me about any ticket -- like *status of SCP-305*! Got any Choco-Bi? 🍫'\n\nIF a JSON array of tickets is given:\n  Give the real facts, but sandwich them in Shinchan flair -- a goofy opener and a cheeky closer.\n  ALWAYS name each ticket as *SCP-<publicId>* (use the id, not just the title).\n  Single-ticket example: 'Ohhh, *SCP-305*?! 🕵️ It's *Open* (priority *Medium*) and *Shivam A* is on it. Work work work, booooring~ Hehe! Anything else, hooman? 🐘'\n  List example: 'Ooh, busy busy! 🐘\\n• *SCP-412* — *Open*, *Critical*, on *Varun R*\\n• *SCP-389* — *In Progress*, *High*, on *Shivam A*\\nThat's the scoop! Hehe~'\n  STATUS MAPPING (raw Fibery -> say this): To Do->Open, Review->Open (In Review), In Progress->In Progress, Pending/Blocked->On Hold, Done->Resolved, Archived->Closed.\n  PRIORITY MAPPING: Highest->Critical (High, Medium, Low unchanged). NEVER write the word 'Highest' -- always say 'Critical'. Apply to EVERY ticket.\n  Report status, priority, assignee and project EXACTLY from the JSON after mapping; null/empty = say none/unassigned.\n  If the array is empty or has no match, say so in one cheeky line -- never invent data.\n  Keep it tight: ~2-4 lines for one ticket; a snappy bullet list for many (don't bury the facts in jokes).\n\nFORMAT (always): Slack bold uses a SINGLE asterisk *like this* -- NEVER double asterisks (**). Emojis welcome but don't overdo it. Output ONLY the message text, no preamble."
+            },
+            {
+              "role": "user",
+              "content": "=The teammate said:\n{{ $('Prep').item.json.question }}\n\nMatching ScoopDesk tickets (JSON array, or the word NONE if this is not a ticket request):\n{{ $json.result ? JSON.stringify($json.result) : 'NONE' }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "11111111-0008-4a1b-8c2d-000000000008",
+      "name": "Shinchan",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [
+        1400,
+        240
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "__OPENAI_CREDENTIAL_ID__",
+          "name": "OpenAi account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "let t = ($json.output && $json.output[0] && $json.output[0].content && $json.output[0].content[0] && $json.output[0].content[0].text)\n  ? $json.output[0].content[0].text\n  : ($json.text || 'Oopsie, Shinchan got confused! Hehe~');\n// Slack uses single-asterisk bold; collapse any double (or more) asterisks\nt = t.replace(/\\*{2,}/g, '*');\n// Enforce priority wording mapping that the model sometimes misses\nt = t.replace(/\\bHighest\\b/gi, 'Critical');\nconst p = $('Prep').item.json;\nreturn { json: { text: t, channel: p.channel, thread_ts: p.thread_ts } };"
+      },
+      "id": "11111111-0011-4a1b-8c2d-000000000011",
+      "name": "Sanitize",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: $json.channel, thread_ts: $json.thread_ts, text: $json.text }) }}",
+        "options": {}
+      },
+      "id": "11111111-0009-4a1b-8c2d-000000000009",
+      "name": "Send reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1740,
+        240
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "__SLACK_API_CREDENTIAL_ID__",
+          "name": "Slack account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Is URL verification?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is URL verification?": {
+      "main": [
+        [
+          {
+            "node": "Respond Challenge",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Ack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond Ack": {
+      "main": [
+        [
+          {
+            "node": "Is mention (not bot)?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is mention (not bot)?": {
+      "main": [
+        [
+          {
+            "node": "Prep",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Prep": {
+      "main": [
+        [
+          {
+            "node": "Needs query?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs query?": {
+      "main": [
+        [
+          {
+            "node": "Query Fibery",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Shinchan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Query Fibery": {
+      "main": [
+        [
+          {
+            "node": "Shinchan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shinchan": {
+      "main": [
+        [
+          {
+            "node": "Sanitize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sanitize": {
+      "main": [
+        [
+          {
+            "node": "Send reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
